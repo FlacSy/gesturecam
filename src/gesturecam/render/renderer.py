@@ -204,6 +204,14 @@ class Renderer:
         self.camera.mipmaps = q.camera_mipmaps
         self.p_shape.set(maxSteps=q.shape_steps)
 
+    @property
+    def width(self) -> int:
+        return self.size[0]
+
+    @property
+    def height(self) -> int:
+        return self.size[1]
+
     def set_quality(self, quality: Quality | str) -> None:
         q = QUALITY[quality] if isinstance(quality, str) else quality
         if q != self.quality:

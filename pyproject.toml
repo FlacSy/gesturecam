@@ -29,8 +29,10 @@ dependencies = [
     "pyvirtualcam>=0.11",
     "PySide6-Essentials>=6.6",
     "aiohttp>=3.9",
+    "soundfile>=0.12",
+    "pyrnnoise>=0.3",
+    "pasimple>=0.0.2; sys_platform == 'linux'",
     "sounddevice>=0.4.6; sys_platform == 'win32'",
-    "soundfile>=0.12; sys_platform == 'win32'",
     "pygrabber>=0.2; sys_platform == 'win32'",
 ]
 
