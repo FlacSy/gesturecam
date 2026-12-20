@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gesturecam"
+version = "0.1.0"
+description = "Gesture reactions, effects and a soundpad for your webcam — FaceTime-style, for Linux and Windows."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Andrii Hryshchuk", email = "FlacSy@users.noreply.github.com" }]
+requires-python = ">=3.10"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Video :: Capture",
+]
+dependencies = [
+    "numpy>=1.26",
+    "opencv-contrib-python-headless>=4.9",
+    "mediapipe>=0.10.14",
+    "moderngl>=5.10",
+    "pillow>=10.3",
+    "pyvirtualcam>=0.11",
+    "PySide6-Essentials>=6.6",
+    "aiohttp>=3.9",
+    "sounddevice>=0.4.6; sys_platform == 'win32'",
+    "soundfile>=0.12; sys_platform == 'win32'",
+    "pygrabber>=0.2; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "mypy>=1.10", "pyinstaller>=6.6"]
+
+[project.scripts]
+gesturecam = "gesturecam.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/FlacSy/gesturecam"
+Issues = "https://github.com/FlacSy/gesturecam/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gesturecam"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"packs" = "gesturecam/_packs"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Cyrillic and emoji in UI strings are intentional
+
+[tool.mypy]
+python_version = "3.10"
+packages = ["gesturecam"]
+mypy_path = "src"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = ["gl: needs an OpenGL 3.3 context (Mesa llvmpipe is fine)"]
