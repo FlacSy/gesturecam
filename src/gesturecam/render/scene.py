@@ -13,7 +13,7 @@ import numpy as np
 
 
 class Layer(str, Enum):
-    BACK = "back"    # behind the person (occluded by the segmentation mask)
+    BACK = "back"  # behind the person (occluded by the segmentation mask)
     FRONT = "front"  # in front of the person
 
 
@@ -33,11 +33,11 @@ class StreakMode(IntEnum):
     """Must match shaders/common/streak_modes.glsl."""
 
     SPARK = 0  # additive, bright head at p1
-    BEAM = 1   # additive laser beam with haze
-    RAIN = 2   # additive, dim
-    LINE = 3   # solid line (premultiplied), e.g. balloon strings
-    EYE = 4    # additive widening cone (laser eyes)
-    TUBE = 5   # additive neon tube
+    BEAM = 1  # additive laser beam with haze
+    RAIN = 2  # additive, dim
+    LINE = 3  # solid line (premultiplied), e.g. balloon strings
+    EYE = 4  # additive widening cone (laser eyes)
+    TUBE = 5  # additive neon tube
 
 
 @dataclass(frozen=True)
@@ -49,9 +49,15 @@ class InstanceLayout:
     width: int
 
 
-SHAPE = InstanceLayout("3f 1f 3f 3f 1f 1f/i", ("i_pos", "i_size", "i_rot", "i_color", "i_kind", "i_alpha"), 12)
-CONFETTI = InstanceLayout("3f 2f 3f 3f 1f 1f/i", ("i_pos", "i_size", "i_rot", "i_color", "i_shape", "i_alpha"), 13)
-STREAK = InstanceLayout("2f 2f 1f 3f 1f 1f/i", ("i_p0", "i_p1", "i_width", "i_color", "i_alpha", "i_mode"), 10)
+SHAPE = InstanceLayout(
+    "3f 1f 3f 3f 1f 1f/i", ("i_pos", "i_size", "i_rot", "i_color", "i_kind", "i_alpha"), 12
+)
+CONFETTI = InstanceLayout(
+    "3f 2f 3f 3f 1f 1f/i", ("i_pos", "i_size", "i_rot", "i_color", "i_shape", "i_alpha"), 13
+)
+STREAK = InstanceLayout(
+    "2f 2f 1f 3f 1f 1f/i", ("i_p0", "i_p1", "i_width", "i_color", "i_alpha", "i_mode"), 10
+)
 EMOJI = InstanceLayout("2f 1f 3f 1f 1f/i", ("i_pos", "i_size", "i_rot", "i_alpha", "i_layer"), 8)
 
 
@@ -79,6 +85,7 @@ class Batch:
 
 # --- row builders: keep effect code readable instead of hand-packing columns -----------------------------
 
+
 def shape_row(x, y, z, size, rot, color, kind: ShapeKind, alpha) -> list[float]:
     return [x, y, z, size, *rot, *color, float(kind), alpha]
 
@@ -93,12 +100,12 @@ def emoji_row(x, y, size, rot, alpha, layer) -> list[float]:
 
 @dataclass
 class PostFX:
-    """Full-frame post-processing. Effects combine: zoom and tint multiply, shift adds, the rest take the max."""
+    """Full-frame post-processing. Effects combine: zoom/tint multiply, shift adds, the rest take the max."""
 
     zoom: float = 1.0
     center: tuple[float, float] = (0.5, 0.5)  # uv the zoom is centred on
-    shift: tuple[float, float] = (0.0, 0.0)   # uv offset (camera shake)
-    split: float = 0.0                        # RGB split in px at 1280-wide output
+    shift: tuple[float, float] = (0.0, 0.0)  # uv offset (camera shake)
+    split: float = 0.0  # RGB split in px at 1280-wide output
     mono: float = 0.0
     contrast: float = 1.0
     vignette: float = 0.0
@@ -111,7 +118,7 @@ class PostFX:
 class LayerBatches:
     shapes: Batch = field(default_factory=lambda: Batch(SHAPE))
     confetti: Batch = field(default_factory=lambda: Batch(CONFETTI))
-    glow: Batch = field(default_factory=lambda: Batch(STREAK))   # additive streaks
+    glow: Batch = field(default_factory=lambda: Batch(STREAK))  # additive streaks
     lines: Batch = field(default_factory=lambda: Batch(STREAK))  # solid streaks
     emoji: Batch = field(default_factory=lambda: Batch(EMOJI))
 
@@ -144,5 +151,10 @@ class Scene:
     @property
     def empty(self) -> bool:
         has_instances = any(batch for lb in self.layers.values() for batch in lb.all())
-        return not has_instances and self.darken == 0 and self.flash == 0 and not self.light.any() \
+        return (
+            not has_instances
+            and self.darken == 0
+            and self.flash == 0
+            and not self.light.any()
             and self.post == PostFX()
+        )

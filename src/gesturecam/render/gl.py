@@ -16,8 +16,10 @@ def create_context() -> moderngl.Context:
     errors = []
     for backend in backends:
         try:
-            kwargs = {"backend": backend} if backend else {}
-            ctx = moderngl.create_standalone_context(require=330, **kwargs)
+            if backend:
+                ctx = moderngl.create_standalone_context(require=330, backend=backend)  # type: ignore[arg-type]  # stub bug
+            else:
+                ctx = moderngl.create_standalone_context(require=330)
             log.info("OpenGL %s on %s", ctx.info.get("GL_VERSION"), ctx.info.get("GL_RENDERER"))
             return ctx
         except Exception as e:  # moderngl raises plain Exceptions per backend

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "sounds",
+  "version": "1.0.0",
+  "name": {"ru": "Звуки", "uk": "Звуки", "en": "Sounds", "pl": "Dźwięki"},
+  "description": {"ru": "Синтезированные звуки для саундпада", "en": "Synthesised soundpad sounds"},
+  "author": "GestureCam",
+  "sounds": [
+    {"id": "boom", "file": "sounds/boom.wav", "icon": "💥", "name": {"ru": "Бум", "en": "Boom"}},
+    {"id": "whoosh", "file": "sounds/whoosh.wav", "icon": "💨", "name": {"ru": "Вжух", "en": "Whoosh"}},
+    {"id": "ding", "file": "sounds/ding.wav", "icon": "🔔", "name": {"ru": "Дзынь", "en": "Ding"}},
+    {"id": "airhorn", "file": "sounds/airhorn.wav", "icon": "📯", "name": {"ru": "Горн", "en": "Air horn"}},
+    {"id": "bass_drop", "file": "sounds/bass_drop.wav", "icon": "🔊", "name": {"ru": "Бас-дроп", "en": "Bass drop"}},
+    {"id": "edit_phonk", "file": "sounds/edit_phonk.wav", "icon": "💀", "name": {"ru": "Фонк (эдит)", "en": "Phonk (edit)"}}
+  ]
+}

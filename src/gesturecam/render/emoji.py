@@ -15,9 +15,9 @@ from ..resources import asset
 
 log = logging.getLogger(__name__)
 
-SIZE = 256          # texture layer size
-_FONT_PX = 109      # the only size the CBDT bitmap font provides
-_FILL = 0.78        # leave padding so blurred mip levels (used for the shadow and emboss) don't clip
+SIZE = 256  # texture layer size
+_FONT_PX = 109  # the only size the CBDT bitmap font provides
+_FILL = 0.78  # leave padding so blurred mip levels (used for the shadow and emboss) don't clip
 
 
 @cache
@@ -46,19 +46,22 @@ def rasterize(emoji: str) -> np.ndarray | None:
     glyph = np.asarray(canvas.crop(bbox))
     h, w = glyph.shape[:2]
     k = SIZE * _FILL / max(h, w)
-    glyph = cv2.resize(glyph, (max(1, round(w * k)), max(1, round(h * k))),
-                       interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+    glyph = cv2.resize(
+        glyph,
+        (max(1, round(w * k)), max(1, round(h * k))),
+        interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC,
+    )
     h, w = glyph.shape[:2]
     out = np.zeros((SIZE, SIZE, 4), np.uint8)
     y, x = (SIZE - h) // 2, (SIZE - w) // 2
-    out[y:y + h, x:x + w] = glyph
+    out[y : y + h, x : x + w] = glyph
     alpha = out[..., 3:4].astype(np.float32) / 255.0
     out[..., :3] = (out[..., :3] * alpha).astype(np.uint8)
     return out
 
 
 class EmojiAtlas:
-    """GPU texture array of emoji. ``layer(emoji)`` uploads on first use and evicts the least recently used."""
+    """GPU texture array of emoji; ``layer(emoji)`` uploads on first use, evicting the least recently used."""
 
     def __init__(self, ctx: moderngl.Context, slots: int = 96) -> None:
         self.slots = slots

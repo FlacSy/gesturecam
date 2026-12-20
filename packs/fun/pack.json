@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "fun",
+  "version": "1.0.0",
+  "name": {"ru": "Приколы", "uk": "Приколи", "en": "Fun", "pl": "Zabawa"},
+  "description": {"ru": "Лазерные глаза и режим эдита", "en": "Laser eyes and the skull edit"},
+  "author": "GestureCam",
+  "effects": [
+    {"id": "laser_eyes", "class": "gesturecam.effects.builtin.laser_eyes:LaserEyes", "icon": "👀",
+     "name": {"ru": "Лазерные глаза", "uk": "Лазерні очі", "en": "Laser eyes", "pl": "Laserowe oczy"}},
+    {"id": "edit", "class": "gesturecam.effects.builtin.edit_mode:EditMode", "icon": "💀",
+     "name": {"ru": "Режим эдита", "uk": "Режим едіту", "en": "Edit mode", "pl": "Tryb edytu"},
+     "description": {"ru": "Стоп-кадр, ч/б, зум и черепа в бит", "en": "Freeze frame, B&W, beat zooms and skulls"},
+     "params": [{"name": "bpm", "type": "float", "default": 130, "min": 60, "max": 200, "label": {"ru": "Темп", "en": "BPM"}}]}
+  ],
+  "bindings": {
+    "point_up": {"effect": "fun.laser_eyes"},
+    "z_hands": {"effect": "fun.edit", "sound": "sounds.edit_phonk"}
+  }
+}

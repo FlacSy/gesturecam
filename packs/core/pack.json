@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "core",
+  "version": "1.0.0",
+  "name": {"ru": "Базовые реакции", "uk": "Базові реакції", "en": "Core reactions", "pl": "Podstawowe reakcje"},
+  "description": {"ru": "Реакции как в FaceTime и свои эмодзи", "en": "FaceTime-style reactions and custom emoji"},
+  "author": "GestureCam",
+  "effects": [
+    {"id": "likes", "class": "gesturecam.effects.builtin.likes:Likes", "icon": "👍",
+     "name": {"ru": "Лайк", "uk": "Лайк", "en": "Like", "pl": "Polubienie"},
+     "params": [{"name": "emoji", "type": "emoji", "default": "👍", "label": {"ru": "Эмодзи", "en": "Emoji"}}]},
+    {"id": "hearts", "class": "gesturecam.effects.builtin.hearts:Hearts", "icon": "❤️",
+     "name": {"ru": "Сердца", "uk": "Серця", "en": "Hearts", "pl": "Serca"}},
+    {"id": "balloons", "class": "gesturecam.effects.builtin.balloons:Balloons", "icon": "🎈",
+     "name": {"ru": "Шарики", "uk": "Кульки", "en": "Balloons", "pl": "Balony"}},
+    {"id": "confetti", "class": "gesturecam.effects.builtin.confetti:Confetti", "icon": "🎉",
+     "name": {"ru": "Конфетти", "uk": "Конфеті", "en": "Confetti", "pl": "Konfetti"}},
+    {"id": "fireworks", "class": "gesturecam.effects.builtin.fireworks:Fireworks", "icon": "🎆",
+     "name": {"ru": "Салют", "uk": "Феєрверк", "en": "Fireworks", "pl": "Fajerwerki"}},
+    {"id": "lasers", "class": "gesturecam.effects.builtin.lasers:Lasers", "icon": "🤘",
+     "name": {"ru": "Лазерное шоу", "uk": "Лазерне шоу", "en": "Laser show", "pl": "Pokaz laserowy"}},
+    {"id": "storm", "class": "gesturecam.effects.builtin.storm:Storm", "icon": "🌧",
+     "name": {"ru": "Гроза", "uk": "Гроза", "en": "Storm", "pl": "Burza"}},
+    {"id": "fire", "class": "gesturecam.effects.builtin.fire:Fire", "icon": "🔥",
+     "name": {"ru": "Огонь", "uk": "Вогонь", "en": "Fire", "pl": "Ogień"}},
+    {"id": "emoji", "class": "gesturecam.effects.builtin.emoji_flight:EmojiFlight", "icon": "✨",
+     "name": {"ru": "Свой эмодзи", "uk": "Свій емодзі", "en": "Any emoji", "pl": "Dowolne emoji"},
+     "params": [
+       {"name": "emoji", "type": "emoji", "default": "✨", "label": {"ru": "Эмодзи", "en": "Emoji"}},
+       {"name": "style", "type": "choice", "default": "burst",
+        "choices": ["burst", "fountain", "rise", "rain", "swirl"], "label": {"ru": "Как летят", "en": "Flight"}}
+     ]}
+  ],
+  "bindings": {
+    "thumbs_up": {"effect": "core.likes"},
+    "thumbs_up_both": {"effect": "core.fireworks"},
+    "thumbs_down": {"effect": "core.storm"},
+    "victory": {"effect": "core.balloons"},
+    "victory_both": {"effect": "core.confetti"},
+    "heart_hands": {"effect": "core.hearts"},
+    "finger_heart": {"effect": "core.hearts"},
+    "love_you": {"effect": "core.hearts"},
+    "rock": {"effect": "core.lasers"},
+    "ok": {"effect": "core.emoji", "params": {"emoji": "👌", "style": "burst"}, "sound": "sounds.ding"},
+    "shaka": {"effect": "core.emoji", "params": {"emoji": "🤙", "style": "fountain"}},
+    "wave": {"effect": "core.emoji", "params": {"emoji": "👋", "style": "swirl"}, "sound": "sounds.whoosh"},
+    "pray": {"effect": "core.emoji", "params": {"emoji": "🙏", "style": "rise"}},
+    "raise_hands": {"effect": "core.confetti", "sound": "sounds.airhorn"},
+    "fist_bump": {"effect": "core.fireworks", "sound": "sounds.boom"}
+  }
+}
