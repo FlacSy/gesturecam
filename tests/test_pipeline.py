@@ -50,14 +50,15 @@ def test_work_profile_ignores_gestures(packs, renderer):
 
 @pytest.mark.gl
 def test_freeze_frame_holds_the_image(packs, renderer, camera_frame):
-    settings = config.Settings()
-    proc = FrameProcessor(settings, packs, renderer)
+    proc = FrameProcessor(config.Settings(), packs, renderer)
     frame, mask = camera_frame
     proc.engine.trigger("fun.edit")
-    a = proc.process(frame, mask, Analysis(), 1 / 30, 0.0).copy()
-    b = proc.process(255 - frame, mask, Analysis(), 1 / 30, 0.03)
-    # the camera image changed completely but the frozen frame did not: only effects move
-    assert np.abs(a.astype(int) - b.astype(int)).mean() < 40
+    proc.process(frame, mask, Analysis(), 1 / 30, 0.0)
+    proc.process(255 - frame, mask, Analysis(), 1 / 30, 0.03)
+    assert proc._frozen is not None and np.array_equal(proc._frozen[0], frame)
+    proc.engine.clear()
+    proc.process(255 - frame, mask, Analysis(), 1 / 30, 0.06)
+    assert proc._frozen is None
 
 
 def test_hand_gesture_reaches_trigger(packs, monkeypatch):

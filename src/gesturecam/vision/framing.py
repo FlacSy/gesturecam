@@ -91,6 +91,8 @@ class AutoFramer:
         self._following = False
         self._still = 0
         self._since_face = math.inf
+        w = self._width_for(h)
+        self.crop: Rect = ((1 - w) / 2, (1 - h) / 2, w, h)  # centred full shot until the first update
 
     def set_aspects(self, camera_aspect: float, output_aspect: float) -> None:
         self.camera_aspect, self.output_aspect = camera_aspect, output_aspect

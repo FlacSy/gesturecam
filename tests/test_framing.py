@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from gesturecam.vision.framing import AutoFramer, FramingSettings, OneEuro, Spring
 from gesturecam.vision.mask import MaskFilter
@@ -78,3 +79,8 @@ def test_mask_filter_follows_motion_without_trail():
     out = mf(b)
     assert out[:, :5].max() < 0.05  # no ghost where they were
     assert out[:, 5:].min() > 0.95
+
+
+def test_to_output_works_before_first_update():
+    f = AutoFramer(16 / 9, 16 / 9)
+    assert f.to_output(0.5, 0.5, 1280, 720) == pytest.approx((640, 360))
