@@ -156,16 +156,28 @@ def from_json(data: dict[str, Any]) -> Settings:
 
 
 def load(path: Path | None = None) -> Settings:
+    """Read the settings file.
+
+    A missing, broken or pre-release file is replaced by defaults, written straight away so that every process
+    (app, CLI) agrees on generated values such as the API token.
+    """
     path = path or config_dir() / "settings.json"
     try:
-        return from_json(json.loads(path.read_text(encoding="utf-8")))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or "version" not in data:
+            raise ValueError("not a GestureCam settings file (or one from a pre-release build)")
+        return from_json(data)
     except FileNotFoundError:
-        return Settings()
+        pass
     except (OSError, ValueError, TypeError) as e:
-        log.warning("settings file is broken (%s), starting with defaults", e)
-        backup = path.with_suffix(".broken.json")
-        path.replace(backup)
-        return Settings()
+        log.warning("settings file %s set aside: %s", path, e)
+        path.replace(path.with_suffix(".old.json"))
+    settings = Settings()
+    try:
+        save(settings, path)
+    except OSError as e:
+        log.warning("cannot write %s: %s", path, e)
+    return settings
 
 
 def save(settings: Settings, path: Path | None = None) -> None:

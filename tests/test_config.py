@@ -21,7 +21,11 @@ def test_roundtrip(tmp_path):
 
 def test_unknown_and_missing_keys(tmp_path):
     path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"quality": "low", "from_the_future": 1, "audio": {"monitor": False, "x": 2}}))
+    path.write_text(
+        json.dumps(
+            {"version": 1, "quality": "low", "from_the_future": 1, "audio": {"monitor": False, "x": 2}}
+        )
+    )
     s = config.load(path)
     assert s.quality == "low" and s.audio.monitor is False and s.audio.to_call is True
     assert set(s.profiles) == {"work", "friends", "stream"}
@@ -32,7 +36,20 @@ def test_broken_file_is_kept_aside(tmp_path):
     path.write_text("{not json")
     s = config.load(path)
     assert s.version == config.VERSION
-    assert (tmp_path / "settings.broken.json").exists()
+    assert (tmp_path / "settings.old.json").exists()
+    assert config.load(path).api.token == s.api.token  # defaults were written, the token is stable
+
+
+def test_prerelease_file_is_replaced(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"camera": 0, "effects": {"like": True}}))
+    s = config.load(path)
+    assert s.camera == "" and (tmp_path / "settings.old.json").exists()
+
+
+def test_first_load_persists_token(tmp_path):
+    path = tmp_path / "settings.json"
+    assert config.load(path).api.token == config.load(path).api.token
 
 
 def test_work_profile_is_quiet():

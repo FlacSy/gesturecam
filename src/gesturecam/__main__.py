@@ -97,6 +97,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("sound")
     p = sub.add_parser("profile", help="switch profile (work, friends, stream, …)")
     p.add_argument("profile")
+    p = sub.add_parser(
+        "set", help="switch of the active profile, e.g. `set center_stage on`, `set background blur`"
+    )
+    p.add_argument("key", choices=["reactions", "sounds", "center_stage", "effects_behind", "background"])
+    p.add_argument("value")
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
@@ -128,6 +133,13 @@ def main(argv: list[str] | None = None) -> None:
             _call("POST", "sound", {"sound": args.sound})
         case "profile":
             _call("POST", "profile", {"profile": args.profile})
+        case "set":
+            value: Any = args.value
+            if args.key != "background":
+                if value.lower() not in ("on", "off", "true", "false", "1", "0"):
+                    sys.exit(f"{args.key} expects on or off")
+                value = value.lower() in ("on", "true", "1")
+            _call("POST", "toggles", {args.key: value})
 
 
 if __name__ == "__main__":
