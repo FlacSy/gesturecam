@@ -107,6 +107,8 @@ def main(argv: list[str] | None = None) -> None:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    for noisy in ("matplotlib", "PIL", "asyncio"):  # third-party debug chatter
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
     match args.command:
         case None:
