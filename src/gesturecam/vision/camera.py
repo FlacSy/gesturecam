@@ -69,7 +69,9 @@ def _open(source: str, width: int, height: int, fps: int) -> cv2.VideoCapture:
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
     cap.set(cv2.CAP_PROP_FPS, fps)
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    # With a single V4L2 buffer the driver cannot fill the next frame while we dequeue one, which halves the
+    # frame rate. The capture thread drains frames as they come, so a few buffers add no latency.
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 4)
     return cap
 
 
