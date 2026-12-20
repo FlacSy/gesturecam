@@ -18,8 +18,26 @@ from .gl import create_context
 from .scene import CONFETTI, EMOJI, SHAPE, STREAK, InstanceLayout, Layer, Scene
 
 FOCAL_K = 1.3  # perspective focal length as a fraction of the output width
-BLOOM_LEVELS = 6
-BLUR_PASSES = 3
+
+
+@dataclass(frozen=True)
+class Quality:
+    """GPU cost knobs. "low" is meant for GTX 1050-class or integrated graphics."""
+
+    name: str
+    effect_scale: float  # resolution of the effect layers relative to the output
+    bloom_levels: int
+    blur_passes: int
+    shape_steps: int  # raymarch steps for 3D balloons/hearts
+    haze: bool
+    camera_mipmaps: bool  # sharper downscaling of a high-resolution camera
+
+
+QUALITY = {
+    "low": Quality("low", 0.5, 4, 2, 32, False, False),
+    "medium": Quality("medium", 0.75, 5, 3, 48, True, True),
+    "high": Quality("high", 1.0, 6, 3, 64, True, True),
+}
 
 
 class Background(IntEnum):
@@ -99,6 +117,7 @@ class _Upload:
     def __init__(self, ctx: moderngl.Context, components: int, dtype: str) -> None:
         self.ctx, self.components, self.dtype = ctx, components, dtype
         self.tex: moderngl.Texture | None = None
+        self.mipmaps = False
 
     def write(self, image: np.ndarray) -> moderngl.Texture:
         h, w = image.shape[:2]
@@ -109,12 +128,20 @@ class _Upload:
             self.tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
             self.tex.repeat_x = self.tex.repeat_y = False
         self.tex.write(np.ascontiguousarray(image).tobytes())
+        if self.mipmaps:
+            self.tex.build_mipmaps()
+            self.tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+        else:
+            self.tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
         return self.tex
 
 
 class Renderer:
-    def __init__(self, width: int, height: int, ctx: moderngl.Context | None = None) -> None:
+    def __init__(
+        self, width: int, height: int, ctx: moderngl.Context | None = None, quality: Quality | str = "high"
+    ) -> None:
         self.size = (width, height)
+        self.quality = QUALITY[quality] if isinstance(quality, str) else quality
         self.ctx = ctx or create_context()
         self.gpu_name: str = self.ctx.info.get("GL_RENDERER", "?")
         self.atlas = EmojiAtlas(self.ctx)
@@ -146,23 +173,42 @@ class Renderer:
         for p in (self.p_shape, self.p_confetti, self.p_streak, self.p_emoji):
             p.set(res=(float(width), float(height)), focal=float(width) * FOCAL_K)
 
-        self.layers = {
-            (layer, kind): _Target(ctx, self.size) for layer in Layer for kind in ("solid", "emit")
-        }
         self.scene_target = _Target(ctx, self.size)
         self.out = _Target(ctx, self.size, 4, "f1")
         quarter = (width // 4, height // 4)
         self.blur = [_Target(ctx, quarter), _Target(ctx, quarter)]
-        self.bloom: list[_Target] = []
-        w, h = width // 2, height // 2
-        for _ in range(BLOOM_LEVELS):
-            self.bloom.append(_Target(ctx, (max(w, 2), max(h, 2)), 3))
-            w, h = w // 2, h // 2
-
         self.camera = _Upload(ctx, 3, "f1")
         self.mask = _Upload(ctx, 1, "f4")
         self.bg_image = _Upload(ctx, 3, "f1")
         self.bg_image.write(np.zeros((4, 4, 3), np.uint8))
+        self.layers: dict[tuple[Layer, str], _Target] = {}
+        self.bloom: list[_Target] = []
+        self._allocate_quality_targets()
+
+    def _allocate_quality_targets(self) -> None:
+        """Effect layers and the bloom chain depend on the quality preset."""
+        ctx, q = self.ctx, self.quality
+        for t in [*self.layers.values(), *self.bloom]:
+            t.fbo.release()
+            t.tex.release()
+        w, h = self.size
+        layer_size = (max(2, round(w * q.effect_scale)), max(2, round(h * q.effect_scale)))
+        self.layers = {
+            (layer, kind): _Target(ctx, layer_size) for layer in Layer for kind in ("solid", "emit")
+        }
+        self.bloom = []
+        bw, bh = layer_size[0] // 2, layer_size[1] // 2
+        for _ in range(q.bloom_levels):
+            self.bloom.append(_Target(ctx, (max(bw, 2), max(bh, 2)), 3))
+            bw, bh = bw // 2, bh // 2
+        self.camera.mipmaps = q.camera_mipmaps
+        self.p_shape.set(maxSteps=q.shape_steps)
+
+    def set_quality(self, quality: Quality | str) -> None:
+        q = QUALITY[quality] if isinstance(quality, str) else quality
+        if q != self.quality:
+            self.quality = q
+            self._allocate_quality_targets()
 
     # ------------------------------------------------------------------ public API
 
@@ -207,7 +253,7 @@ class Renderer:
         a.use()
         self.p_downsample.textures(src=cam, mask=msk).set(crop=tuple(crop)).draw()
         bw, bh = a.size
-        for i in range(BLUR_PASSES):
+        for i in range(self.quality.blur_passes):
             step = 1.5 + i
             for src, dst, direction in ((a, b, (step / bw, 0.0)), (b, a, (0.0, step / bh))):
                 dst.use()
@@ -274,7 +320,7 @@ class Renderer:
             behind=opts.behind,
             darken=float(scene.darken),
             desat=float(scene.desat),
-            haze=float(scene.haze),
+            haze=float(scene.haze) if self.quality.haze else 0.0,
             time=float(opts.time),
             tint=tuple(map(float, scene.tint)),
             light=tuple(map(float, np.clip(scene.light, 0.0, 3.0))),

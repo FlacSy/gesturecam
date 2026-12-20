@@ -75,3 +75,22 @@ def test_effect_renders_on_gpu(packs, renderer, camera_frame, effect_id):
     out = renderer.render(frame, mask, scene, RenderOptions(background=Background.BLUR, time=1.2))
     assert out.shape == (360, 640, 3)
     assert np.abs(out.astype(np.int16) - baseline).mean() > 1.0, f"{effect_id} left the frame unchanged"
+
+
+@pytest.mark.gl
+@pytest.mark.parametrize("quality", ["low", "medium", "high"])
+def test_quality_presets_render_the_same_scene(packs, camera_frame, quality):
+    from gesturecam.render.renderer import Renderer
+
+    try:
+        r = Renderer(640, 360, quality=quality)
+    except Exception as e:
+        pytest.skip(f"OpenGL unavailable: {e}")
+    frame, mask = camera_frame
+    hi_cam = np.ascontiguousarray(np.repeat(np.repeat(frame, 3, 0), 3, 1))  # 1920x1080 camera, 640x360 output
+    engine = EffectEngine(packs.effects, 640, 360, emoji=r.atlas.layer, seed=3)
+    engine.trigger("core.balloons")
+    scene = run(engine, 2.5)
+    out = r.render(hi_cam, mask, scene, RenderOptions(crop=(0.0, 0.0, 1.0, 1.0)))
+    assert out.shape == (360, 640, 3) and out.std() > 5
+    r.release()

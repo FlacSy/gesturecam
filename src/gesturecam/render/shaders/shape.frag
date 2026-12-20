@@ -3,6 +3,8 @@
 #define KIND_HEART   1
 #define KIND_SPHERE  2
 
+uniform int maxSteps;  // quality preset
+
 in vec2 lc;
 in vec3 col;
 flat in int kind;
@@ -55,7 +57,7 @@ void main() {
     float t = 0.0, dmin = 1e9;
     bool hit = false;
     vec3 p = ro;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < maxSteps; i++) {
         p = ro + rd * t;
         float d = sdf(p);
         dmin = min(dmin, d);
