@@ -94,7 +94,7 @@ def test_pipeline_threads_end_to_end(packs, tmp_path, monkeypatch, renderer):
     class FakeCamera:
         def __init__(self, source, width, height, fps):
             self.source, self.size, self.format, self.error = source, (1280, 720), "FAKE", None
-            self.alive, self._seq = True, 0
+            self.alive, self._seq, self.measured_fps = True, 0, 60.0
 
         def next(self, after, timeout=1.0):
             time.sleep(1 / 60)
