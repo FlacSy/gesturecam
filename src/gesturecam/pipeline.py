@@ -49,6 +49,7 @@ class Analysis:
 @dataclass
 class Stats:
     fps: float = 0.0
+    camera_fps: float = 0.0
     render_ms: float = 0.0
     analysis_ms: float = 0.0
     quality: str = "high"
@@ -379,7 +380,8 @@ class Pipeline:
                 seq = frame.seq
                 started = time.perf_counter()
                 now = time.monotonic()
-                dt, last = min(now - last, 0.1), now
+                interval, last = now - last, now
+                dt = min(interval, 0.1)  # effects must not jump after a stall
 
                 rgb = small_rgb(frame.image)
                 with self._latest_cond:
@@ -399,7 +401,8 @@ class Pipeline:
 
                 spent = time.perf_counter() - started
                 self.stats.render_ms += (spent * 1000 - self.stats.render_ms) * 0.1
-                self.stats.fps += (1 / max(dt, 1e-3) - self.stats.fps) * 0.1
+                self.stats.fps += (1 / max(interval, 1e-3) - self.stats.fps) * 0.1
+                self.stats.camera_fps = camera.measured_fps
                 if auto is not None and (level := auto.update(spent, dt)):
                     log.info("quality → %s (%.1f ms per frame)", level, spent * 1000)
                     renderer.set_quality(level)

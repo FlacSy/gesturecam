@@ -125,6 +125,7 @@ class Core:
             "error": self.pipeline.error,
             "profile": self.settings.active_profile,
             "fps": round(s.fps, 1),
+            "camera_fps": round(s.camera_fps, 1),
             "render_ms": round(s.render_ms, 2),
             "analysis_ms": round(s.analysis_ms, 2),
             "quality": s.quality,
