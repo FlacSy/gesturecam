@@ -148,8 +148,8 @@ def test_auto_brightness_lifts_dark_frames_only():
     a = AutoBrightness()
     for _ in range(120):
         g = a.update(dark, 1 / 30)
-    assert 2.0 < g <= AutoBrightness.MAX_GAMMA
-    assert (25 / 255) ** (1 / g) > 0.3  # visibly brighter
+    assert 1.5 < g <= AutoBrightness.MAX_GAMMA
+    assert (25 / 255) ** (1 / g) > 0.25  # visibly brighter
     for _ in range(120):
         g = a.update(bright, 1 / 30)
     assert g == pytest.approx(1.0, abs=0.02)

@@ -95,6 +95,7 @@ class Settings:
     bloom: float = 1.0
     auto_brightness: bool = True  # lift dark frames in software
     brightness: float = 1.0  # manual gain on top
+    video_denoise: float = 0.6  # temporal noise reduction of the camera image, 0..1
     autostart: bool = False
     active_profile: str = "friends"
     profiles: dict[str, Profile] = field(default_factory=default_profiles)

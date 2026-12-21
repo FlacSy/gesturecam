@@ -189,6 +189,22 @@ class SettingsPage(QWidget):
             )
         )
         lay.addWidget(
+            W.field(
+                t("Шумоподавление видео", "Video noise reduction"),
+                W.Slider(
+                    0.0,
+                    1.0,
+                    s.video_denoise,
+                    lambda v: self._set("video_denoise", v),
+                    fmt=lambda v: f"{v * 100:.0f}%",
+                ),
+                t(
+                    "Убирает зерно в темноте, движения не смазывает.",
+                    "Removes grain in low light, keeps motion sharp.",
+                ),
+            )
+        )
+        lay.addWidget(
             W.switch(
                 t("Зеркалить превью", "Mirror preview"),
                 s.mirror_preview,

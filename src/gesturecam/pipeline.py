@@ -76,8 +76,8 @@ class AutoBrightness:
     (left untouched); the change is smoothed over about a second so it never pumps.
     """
 
-    TARGET = 0.42
-    MAX_GAMMA = 2.6
+    TARGET = 0.38
+    MAX_GAMMA = 1.9  # stronger lifts mostly amplify sensor noise
 
     def __init__(self) -> None:
         self.gamma = 1.0
@@ -247,6 +247,7 @@ class FrameProcessor:
             bloom=self.settings.bloom,
             time=now,
             gain=self.settings.brightness,
+            denoise=self.settings.video_denoise,
             gamma=gamma,
         )
         scene = self.engine.step(dt)

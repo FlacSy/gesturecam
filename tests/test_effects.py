@@ -94,3 +94,30 @@ def test_quality_presets_render_the_same_scene(packs, camera_frame, quality):
     out = r.render(hi_cam, mask, scene, RenderOptions(crop=(0.0, 0.0, 1.0, 1.0)))
     assert out.shape == (360, 640, 3) and out.std() > 5
     r.release()
+
+
+@pytest.mark.gl
+def test_temporal_denoise_removes_grain_but_keeps_motion(renderer):
+    from gesturecam.render.renderer import Renderer, RenderOptions
+    from gesturecam.render.scene import Scene
+
+    renderer = Renderer(640, 360)  # fresh state: other tests leave effects and settings on the shared one
+
+    rng = np.random.default_rng(1)
+    base = np.full((360, 640, 3), 90, np.uint8)
+    opts = RenderOptions(denoise=1.0, bloom=0.0)
+
+    def noisy() -> np.ndarray:
+        return np.clip(base + rng.normal(0, 8, base.shape), 0, 255).astype(np.uint8)
+
+    for _ in range(20):
+        out = renderer.render(noisy(), None, Scene(), opts).astype(np.float32)
+    raw = renderer.render(noisy(), None, Scene(), RenderOptions(bloom=0.0)).astype(np.float32)
+    assert out.std() < raw.std() * 0.6  # grain is clearly reduced
+
+    moved = base.copy()
+    moved[:, 320:] = 200  # half the frame changes at once
+    renderer.render(noisy(), None, Scene(), opts)
+    after = renderer.render(moved, None, Scene(), opts).astype(np.float32)
+    assert after[:, 400:].mean() > 190  # the moving part follows immediately, no ghost
+    renderer.release()

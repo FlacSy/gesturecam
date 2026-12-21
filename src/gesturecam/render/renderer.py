@@ -53,6 +53,7 @@ class RenderOptions:
     behind: bool = True  # back-layer effects are hidden by the person
     bloom: float = 1.0
     time: float = 0.0
+    denoise: float = 0.0  # temporal noise reduction of the camera image, 0..1
     gain: float = 1.0  # camera brightness multiplier
     gamma: float = 1.0  # > 1 lifts shadows (low-light boost)
 
@@ -153,6 +154,7 @@ class Renderer:
         def fullscreen(frag: str) -> _Program:
             return _Program(ctx, quad, "fullscreen.vert", frag)
 
+        self.p_temporal = fullscreen("temporal.frag")
         self.p_downsample = fullscreen("bg_downsample.frag")
         self.p_blur = fullscreen("blur.frag")
         self.p_composite = fullscreen("composite.frag")
@@ -180,6 +182,8 @@ class Renderer:
         quarter = (width // 4, height // 4)
         self.blur = [_Target(ctx, quarter), _Target(ctx, quarter)]
         self.camera = _Upload(ctx, 3, "f1")
+        self._history: list[_Target] = []  # ping-pong targets for temporal noise reduction
+        self._history_index = 0
         self.mask = _Upload(ctx, 1, "f4")
         self.bg_image = _Upload(ctx, 3, "f1")
         self.bg_image.write(np.zeros((4, 4, 3), np.uint8))
@@ -239,6 +243,10 @@ class Renderer:
         cam = self.camera.write(camera_bgr)
         msk = self.mask.write(mask if mask is not None else np.zeros((4, 4), np.float32))
         ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
+        if opts.denoise > 0.0:
+            cam = self._temporal(cam, opts.denoise)
+        elif self._history:
+            self._release_history()
 
         if opts.background == Background.BLUR:
             self._blur_background(cam, msk, opts.crop, (float(opts.gain), float(opts.gamma)))
@@ -252,10 +260,34 @@ class Renderer:
         return np.frombuffer(self.out.fbo.read(components=3, alignment=1), np.uint8).reshape(h, w, 3)
 
     def release(self) -> None:
+        self._release_history()
         self.atlas.release()
         self.ctx.release()
 
     # ------------------------------------------------------------------ passes
+
+    def _release_history(self) -> None:
+        for target in self._history:
+            target.fbo.release()
+            target.tex.release()
+        self._history = []
+
+    def _temporal(self, cam: moderngl.Texture, strength: float) -> moderngl.Texture:
+        """Camera image with temporal noise reduction, at camera resolution."""
+        reset = not self._history or self._history[0].size != cam.size
+        if reset:
+            self._release_history()
+            self._history = [_Target(self.ctx, cam.size, 4, "f1") for _ in range(2)]
+        prev = self._history[self._history_index]
+        self._history_index ^= 1
+        out = self._history[self._history_index]
+        self.ctx.disable(moderngl.BLEND)
+        out.use()
+        self.p_temporal.textures(cur=cam, prev=prev.tex).set(strength=float(strength), reset=reset).draw()
+        if self.quality.camera_mipmaps:
+            out.tex.build_mipmaps()
+            out.tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+        return out.tex
 
     def _blur_background(
         self, cam: moderngl.Texture, msk: moderngl.Texture, crop, levels: tuple[float, float]
