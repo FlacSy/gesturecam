@@ -8,12 +8,14 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from . import config
 from .audio.engine import AudioEngine
 from .packs.loader import Binding, PackManager
+from .packs.my_sounds import MySounds
 from .pipeline import Pipeline, resolve_bindings
 from .resources import builtin_packs_dir
 
@@ -29,6 +31,7 @@ class Core:
         data = config.data_dir()
         self.models_dir = data / "models"
         self.packs = PackManager(builtin_packs_dir(), data / "packs")
+        self.my_sounds = MySounds(data / "packs")
         self.reload_packs()
         self.audio = AudioEngine(self.settings.audio)
         self.pipeline = Pipeline(self.settings, self.packs, self.models_dir, self.audio.play)
@@ -129,6 +132,27 @@ class Core:
             raise KeyError(sound_id)
         self.pipeline.sound(sound_id)
         self.emit("sound", {"sound": sound_id})
+
+    def add_sound(self, path: Path, name: str | None = None, icon: str = "🎵") -> str:
+        sound_id = self.my_sounds.add(path, name, icon)
+        self.reload_packs()
+        self.emit("sounds", {"added": sound_id})
+        return sound_id
+
+    def update_sound(self, sound_id: str, name: str | None = None, icon: str | None = None) -> None:
+        self.my_sounds.update(sound_id, name, icon)
+        self.reload_packs()
+        self.emit("sounds", {"updated": sound_id})
+
+    def remove_sound(self, sound_id: str) -> None:
+        self.my_sounds.remove(sound_id)
+        for profile in self.settings.profiles.values():  # drop the sound from gesture bindings
+            for gesture, binding in list((profile.bindings or {}).items()):
+                if binding.sound == sound_id:
+                    profile.bindings[gesture] = replace(binding, sound=None)  # type: ignore[index]
+        self.save()
+        self.reload_packs()
+        self.emit("sounds", {"removed": sound_id})
 
     def bindings(self) -> dict[str, Binding]:
         return resolve_bindings(self.settings.profile, self.packs)

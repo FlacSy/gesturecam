@@ -4,13 +4,26 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from functools import partial
+from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QInputDialog,
+    QLineEdit,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..core import Core
 from ..effects.registry import EffectSpec
 from ..packs.loader import Binding
+from ..packs.my_sounds import EXTENSIONS, SoundError
 from ..vision.gestures import GESTURES, Gesture
 from . import widgets as W
 from .i18n import language, t
@@ -152,8 +165,11 @@ def _tiles(items: Sequence[tuple[str, str]], on_click: Callable[[str], object], 
     grid = QGridLayout(w)
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setSpacing(8)
+    for column in range(columns):  # equal columns even when there are fewer tiles than columns
+        grid.setColumnStretch(column, 1)
     for i, (text, value) in enumerate(items):
         b = W.button(text, partial(on_click, value), name="tile")
+        b.setProperty("value", value)
         b.setMinimumHeight(64)
         grid.addWidget(b, i // columns, i % columns)
     return w
@@ -188,23 +204,27 @@ class EffectsPage(QWidget):
 
 
 class SoundsPage(QWidget):
+    """Soundpad: built-in and own sounds. Own sounds are added with a button or by dropping files here."""
+
     def __init__(self, core: Core) -> None:
         super().__init__()
         self.core = core
+        self.setAcceptDrops(True)
         content, lay = W.page()
         lay.addWidget(
             W.label(
                 t(
-                    "Звуки идут в «GestureCam Mic» поверх твоего голоса.",
-                    "Sounds go into “GestureCam Mic” over your voice.",
+                    "Звуки идут в «GestureCam Mic» поверх твоего голоса. Свои звуки можно перетащить сюда.",
+                    "Sounds go into “GestureCam Mic” over your voice. Drop your own audio files here.",
                 ),
                 "muted",
                 wrap=True,
             )
         )
-        lang = language()
-        items = [(f"{s.icon}\n{s.title(lang)}", s.id) for s in core.packs.sounds.values()]
-        lay.addWidget(_tiles(items, core.play))
+        lay.addWidget(W.button(t("＋  Добавить звук…", "＋  Add sound…"), self._pick_files, name="primary"))
+        self.grid_holder = QVBoxLayout()
+        self.grid_holder.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(self.grid_holder)
         lay.addWidget(W.section(t("Громкость", "Volume")))
         lay.addWidget(
             W.Slider(
@@ -220,3 +240,89 @@ class SoundsPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(W.scroll(content))
+        self.reload()
+
+    def reload(self) -> None:
+        W.clear_layout(self.grid_holder)
+        lang = language()
+        groups: dict[bool, list[tuple[str, str]]] = {False: [], True: []}
+        for sound in self.core.packs.sounds.values():
+            groups[self.core.my_sounds.owns(sound.id)].append(
+                (f"{sound.icon}\n{sound.title(lang)}", sound.id)
+            )
+        if groups[True]:
+            self.grid_holder.addWidget(W.section(t("Мои звуки", "My sounds")))
+            grid = _tiles(groups[True], self.core.play)
+            for b in grid.findChildren(QPushButton):
+                b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                b.customContextMenuRequested.connect(partial(self._menu, b))
+                b.setToolTip(t("Правый клик — переименовать или удалить", "Right-click to rename or delete"))
+            self.grid_holder.addWidget(grid)
+        self.grid_holder.addWidget(W.section(t("Встроенные", "Built-in")))
+        self.grid_holder.addWidget(_tiles(groups[False], self.core.play))
+
+    # ------------------------------------------------------------------------------------------ adding
+
+    def _pick_files(self) -> None:
+        files, _ = QFileDialog.getOpenFileNames(
+            self,
+            t("Звуки для саундпада", "Soundpad sounds"),
+            str(Path.home()),
+            t("Аудио", "Audio") + " (" + " ".join(f"*{e}" for e in EXTENSIONS) + ")",
+        )
+        self._add([Path(f) for f in files])
+
+    def _add(self, files: list[Path]) -> None:
+        problems = []
+        for path in files:
+            try:
+                self.core.add_sound(path)
+            except (SoundError, OSError) as e:
+                problems.append(f"{path.name}: {e}")
+        if problems:
+            QMessageBox.warning(
+                self, "GestureCam", t("Не удалось добавить:\n", "Could not add:\n") + "\n".join(problems)
+            )
+        self.reload()
+
+    def dragEnterEvent(self, event) -> None:
+        if any(Path(u.toLocalFile()).suffix.lower() in EXTENSIONS for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:
+        self._add([Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()])
+
+    # ------------------------------------------------------------------------------------------ editing
+
+    def _sound_for(self, button: QPushButton) -> str | None:
+        return button.property("value")
+
+    def _menu(self, button: QPushButton, pos) -> None:
+        sound_id = self._sound_for(button)
+        spec = self.core.packs.sounds.get(sound_id or "")
+        if spec is None:
+            return
+        menu = QMenu(self)
+        menu.addAction(t("Переименовать…", "Rename…"), partial(self._rename, spec.id, spec.title(language())))
+        menu.addAction(t("Сменить эмодзи…", "Change emoji…"), partial(self._icon, spec.id, spec.icon))
+        menu.addSeparator()
+        menu.addAction(t("Удалить", "Delete"), partial(self._remove, spec.id, spec.title(language())))
+        menu.exec(button.mapToGlobal(pos))
+
+    def _rename(self, sound_id: str, current: str) -> None:
+        name, ok = QInputDialog.getText(self, "GestureCam", t("Название", "Name"), text=current)
+        if ok and name.strip():
+            self.core.update_sound(sound_id, name=name)
+            self.reload()
+
+    def _icon(self, sound_id: str, current: str) -> None:
+        icon, ok = QInputDialog.getText(self, "GestureCam", t("Эмодзи", "Emoji"), text=current)
+        if ok and icon.strip():
+            self.core.update_sound(sound_id, icon=icon)
+            self.reload()
+
+    def _remove(self, sound_id: str, title: str) -> None:
+        answer = QMessageBox.question(self, "GestureCam", t(f"Удалить «{title}»?", f"Delete “{title}”?"))
+        if answer == QMessageBox.StandardButton.Yes:
+            self.core.remove_sound(sound_id)
+            self.reload()

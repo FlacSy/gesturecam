@@ -164,6 +164,8 @@ class MainWindow(QMainWindow):
             self.sync_profile()
             if name == "profile":
                 self.gestures.reload()
+        elif name == "sounds":
+            self.gestures.reload()
         elif name == "mirror":
             self.preview.mirror = bool(data.get("mirror"))
         elif name in ("started", "stopped", "restarted"):
