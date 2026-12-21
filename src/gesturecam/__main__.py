@@ -111,6 +111,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="gesturecam", description="Gesture reactions for your webcam.")
     parser.add_argument("--version", action="version", version=f"GestureCam {__version__}")
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--minimized", action="store_true", help="start in the tray")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("run", help="run without a window (API and virtual camera only)")
     sub.add_parser("devices", help="list cameras")
@@ -148,7 +149,7 @@ def main(argv: list[str] | None = None) -> None:
                 from .ui.app import run
             except ImportError as e:
                 sys.exit(f"the window is not available ({e}); use `gesturecam run`")
-            sys.exit(run())
+            sys.exit(run(minimized=args.minimized))
         case "run":
             sys.exit(_run_headless())
         case "camera":

@@ -4,7 +4,7 @@ Gesture reactions for your webcam on Linux and Windows. Show 👍, ✌️ or a h
 GestureCam plays an effect in your video: 3D balloons, fireworks, emoji, laser eyes. You can also play a sound
 into your microphone. It works in any app that has a camera picker: Zoom, Meet, Discord, Telegram, OBS.
 
-> Status: early development. It runs from the command line; the desktop window is in progress.
+> Status: early development.
 
 ## Features
 
@@ -19,42 +19,39 @@ into your microphone. It works in any app that has a camera picker: Zoom, Meet, 
 - **Local API.** HTTP and WebSocket on 127.0.0.1 for stream decks, bots and scripts.
 - **Quality presets.** On older GPUs the quality steps down automatically.
 
-## Install (from source)
+## Install
 
-Requires Python 3.10–3.12 and a GPU with OpenGL 3.3.
+### Linux (Ubuntu / Debian)
 
 ```bash
 git clone https://github.com/FlacSy/gesturecam
 cd gesturecam
-uv venv --python 3.12          # or: python3.12 -m venv .venv
-source .venv/bin/activate
-uv pip install -e '.[dev]'     # or: pip install -e '.[dev]'
+./packaging/linux/install.sh
 ```
 
-### Linux: virtual camera and microphone
+The script installs everything once:
 
-The virtual camera uses the `v4l2loopback` kernel module:
+- a Python environment and the `gesturecam` command;
+- the `v4l2loopback` virtual camera "GestureCam", loaded now and on every boot (it is built from source if the
+  distribution package does not support your kernel);
+- an entry in the app menu.
 
-```bash
-sudo apt install v4l2loopback-dkms      # or build it from https://github.com/umlaeute/v4l2loopback
-sudo modprobe v4l2loopback video_nr=42 card_label=GestureCam exclusive_caps=1
-```
-
-The virtual microphone ("GestureCam Mic") is created automatically through PipeWire/PulseAudio. It needs
-`pactl` from the `pulseaudio-utils` package.
+To update later, run `git pull` and the script again. The virtual microphone ("GestureCam Mic") is created by the
+app through PipeWire/PulseAudio.
 
 ### Windows
 
 - Virtual camera: install [OBS Studio](https://obsproject.com) and press "Start Virtual Camera" once.
 - Virtual microphone: install [VB-Cable](https://vb-audio.com/Cable/).
+- Then `pip install -e .` in a Python 3.12 environment and run `gesturecam`.
 
 ## Usage
 
-```bash
-gesturecam run                  # start without a window; the vision models download on first run
-```
+Start **GestureCam** from the app menu (or run `gesturecam`). The vision models download on first start. In your
+call app, pick **GestureCam** as the camera and **GestureCam Mic** as the microphone. Closing the window keeps the
+app running in the tray.
 
-Then pick **GestureCam** as the camera (and **GestureCam Mic** as the microphone) in your call app.
+`gesturecam run` starts it without a window (API and virtual camera only).
 
 Control a running instance from another terminal:
 
@@ -65,6 +62,8 @@ gesturecam trigger core.emoji --param emoji=🔥
 gesturecam fire thumbs_up       # act as if the gesture was shown
 gesturecam sound sounds.airhorn
 gesturecam profile work
+gesturecam set center_stage on
+gesturecam camera auto_exposure=1 exposure_time_absolute=300   # saved, re-applied on every start
 ```
 
 ## API
