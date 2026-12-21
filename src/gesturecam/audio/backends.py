@@ -75,8 +75,14 @@ class VirtualMic:
         )
 
     def default_source(self) -> str | None:
+        """The real default microphone. When the default is our own virtual mic (PipeWire often switches to a
+        newly created source) or a monitor, the first hardware microphone is used instead: recording from
+        ourselves would leave only the soundpad in the call."""
         name = self._pactl("get-default-source").stdout.strip()
-        return name if name and "gesturecam" not in name else None
+        if name and "gesturecam" not in name and not name.endswith(".monitor"):
+            return name
+        inputs = list_inputs()
+        return inputs[0][0] if inputs else None
 
     def remove(self) -> None:
         for module in reversed(self.modules):
@@ -89,6 +95,7 @@ class PulseBackend:
 
     def __init__(self) -> None:
         self.mic = VirtualMic()
+        self.source: str | None = None
         self._threads: list[threading.Thread] = []
         self._stop = threading.Event()
         self._engine: AudioEngine | None = None
@@ -108,8 +115,16 @@ class PulseBackend:
         self._stop.clear()
         s = engine.settings
         if s.to_call:
+            # pick the microphone before creating the virtual one, which may become the default
+            available = {name for name, _ in list_inputs()}
+            source = s.mic_device if s.mic_device in available else self.mic.default_source()
+            if s.mic_device and s.mic_device not in available:
+                log.warning("microphone %s is not connected, using %s", s.mic_device, source)
+            if source is None:
+                raise RuntimeError("no microphone found")
+            self.source = source
             self.mic.create()
-            source = s.mic_device or self.mic.default_source()
+            log.info("recording from %s", source)
             self._spawn(self._call_loop, source)
         if s.monitor:
             self._spawn(self._monitor_loop)
@@ -119,7 +134,7 @@ class PulseBackend:
         t.start()
         self._threads.append(t)
 
-    def _call_loop(self, source: str | None) -> None:
+    def _call_loop(self, source: str) -> None:
         import pasimple
 
         assert self._engine is not None
@@ -186,7 +201,10 @@ class PulseBackend:
         self.mic.remove()
 
     def status(self) -> str:
-        return "GestureCam Mic" if self.mic.modules else "monitor only"
+        if not self.mic.modules:
+            return "monitor only"
+        names = dict(list_inputs())
+        return f"{names.get(self.source or '', self.source)} → GestureCam Mic"
 
 
 # ============================================================================ Windows / fallback

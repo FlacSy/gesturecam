@@ -123,3 +123,37 @@ def test_virtual_mic_commands(monkeypatch):
     vm.remove()
     assert calls[-2:] == [["unload-module", created[1]], ["unload-module", created[0]]]
     assert not vm.modules
+
+
+SOURCES = """Source #1
+	Name: gesturecam_mic
+	Description: GestureCam Mic
+Source #2
+	Name: alsa_output.pci.analog-stereo.monitor
+	Description: Monitor of Speakers
+Source #3
+	Name: alsa_input.usb-webcam
+	Description: Webcam Analog Stereo
+"""
+
+
+def test_default_source_never_records_ourselves(monkeypatch):
+    """PipeWire may make the new virtual mic the default; recording from it would drop the voice."""
+
+    class Result:
+        def __init__(self, out=""):
+            self.stdout, self.stderr, self.returncode = out, "", 0
+
+    def fake_run(cmd, **kw):
+        if cmd[1] == "get-default-source":
+            return Result("gesturecam_mic")
+        if cmd[1:] == ["list", "sources"]:
+            return Result(SOURCES)
+        return Result()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    monkeypatch.setattr("gesturecam.audio.backends.PulseBackend.available", staticmethod(lambda: True))
+    from gesturecam.audio.backends import list_inputs
+
+    assert list_inputs() == [("alsa_input.usb-webcam", "Webcam Analog Stereo")]
+    assert VirtualMic().default_source() == "alsa_input.usb-webcam"

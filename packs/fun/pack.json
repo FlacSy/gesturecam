@@ -11,10 +11,19 @@
     {"id": "edit", "class": "gesturecam.effects.builtin.edit_mode:EditMode", "icon": "💀",
      "name": {"ru": "Режим эдита", "uk": "Режим едіту", "en": "Edit mode", "pl": "Tryb edytu"},
      "description": {"ru": "Стоп-кадр, ч/б, зум и черепа в бит", "en": "Freeze frame, B&W, beat zooms and skulls"},
-     "params": [{"name": "bpm", "type": "float", "default": 130, "min": 60, "max": 200, "label": {"ru": "Темп", "en": "BPM"}}]}
+     "params": [{"name": "bpm", "type": "float", "default": 130, "min": 60, "max": 200, "label": {"ru": "Темп", "en": "BPM"}}]},
+    {"id": "god", "class": "gesturecam.effects.builtin.god_mode:OldGod", "icon": "💪",
+     "name": {"ru": "Старый бог", "uk": "Старий бог", "en": "Old god", "pl": "Stary bóg"},
+     "description": {"ru": "Синие лазеры из глаз, молнии и шакальное качество", "en": "Blue laser eyes, lightning and a deep-fried picture"},
+     "params": [{"name": "emoji", "type": "emoji", "default": "💪", "label": {"ru": "Эмодзи", "en": "Emoji"}}]},
+    {"id": "laser_eyes_blue", "class": "gesturecam.effects.builtin.laser_eyes:LaserEyes", "icon": "🔵",
+     "name": {"ru": "Синие лазеры из глаз", "uk": "Сині лазери з очей", "en": "Blue laser eyes", "pl": "Niebieskie lasery z oczu"},
+     "params": [{"name": "color", "type": "choice", "default": "blue", "choices": ["blue", "red"], "label": {"ru": "Цвет", "en": "Colour"}}]}
   ],
   "bindings": {
     "point_up": {"effect": "fun.laser_eyes"},
-    "z_hands": {"effect": "fun.edit", "sound": "sounds.edit_phonk"}
+    "z_hands": {"effect": "fun.edit", "sound": "sounds.edit_phonk"},
+    "flex": {"effect": "fun.god", "sound": "sounds.old_god"},
+    "flex_both": {"effect": "fun.god", "sound": "sounds.old_god"}
   }
 }

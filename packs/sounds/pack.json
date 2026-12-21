@@ -11,6 +11,7 @@
     {"id": "ding", "file": "sounds/ding.wav", "icon": "🔔", "name": {"ru": "Дзынь", "en": "Ding"}},
     {"id": "airhorn", "file": "sounds/airhorn.wav", "icon": "📯", "name": {"ru": "Горн", "en": "Air horn"}},
     {"id": "bass_drop", "file": "sounds/bass_drop.wav", "icon": "🔊", "name": {"ru": "Бас-дроп", "en": "Bass drop"}},
-    {"id": "edit_phonk", "file": "sounds/edit_phonk.wav", "icon": "💀", "name": {"ru": "Фонк (эдит)", "en": "Phonk (edit)"}}
+    {"id": "edit_phonk", "file": "sounds/edit_phonk.wav", "icon": "💀", "name": {"ru": "Фонк (эдит)", "en": "Phonk (edit)"}},
+    {"id": "old_god", "file": "sounds/old_god.wav", "icon": "💪", "name": {"ru": "Старый бог", "en": "Old god"}}
   ]
 }

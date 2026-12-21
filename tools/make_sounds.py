@@ -151,6 +151,32 @@ def bass_drop():
     return x
 
 
+def thunder(dur=1.6):
+    """A crack followed by a low rolling rumble."""
+    t = t_(dur)
+    crack = bp_noise(len(t), 1500, 9000) * env(t, 0.001, 0.05)
+    rumble = lp(bp_noise(len(t), 30, 400), 0.05) * 6 * env(t, 0.04, 0.7)
+    rumble *= 0.6 + 0.4 * np.sin(2 * np.pi * 3.1 * t) ** 2
+    return crack * 0.8 + rumble
+
+
+def old_god(dur=4.2):
+    """💪 Overdriven, crushed and loud on purpose: a sub hit, a distorted minor chord, thunder cracks."""
+    out = np.zeros(int(dur * SR))
+    t = t_(dur)
+    place(out, kick808(1.8, 200, 34, 0.9, 3.0), 0.0, 1.2)
+    chord = sum(
+        np.sign(np.sin(2 * np.pi * f * t)) * 0.5 + np.sin(2 * np.pi * f * 0.5 * t) for f in (55, 65.4, 82.4)
+    )
+    out += chord * np.minimum(t / 0.05, 1) * np.exp(-t / 2.2) * 0.35
+    for at in (0.3, 1.1, 1.6, 2.4, 3.0):
+        place(out, thunder(), at, rng.uniform(0.5, 0.9))
+    out = np.tanh(out * 4.0)  # overdrive
+    out = np.round(out * 12) / 12  # 4-bit crush
+    held = np.repeat(out[::6], 6)[: len(out)]  # 8 kHz sample-rate crush
+    return lp(held, 0.5)
+
+
 def phonk(bars=2, bpm=130):
     """Original drift-phonk style loop: 808 + cowbell melody + hats + clap."""
     beat = 60 / bpm
@@ -193,3 +219,4 @@ if __name__ == "__main__":
     write("airhorn.wav", airhorn())
     write("bass_drop.wav", bass_drop())
     write("edit_phonk.wav", phonk())
+    write("old_god.wav", old_god())

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -12,17 +13,45 @@ from ..base import Effect, EffectContext, Eyes, FaceFollower
 from ..particles import Sparks
 
 CHARGE_TIME = 0.45
-EYE_RED = np.array([1.0, 0.1, 0.05], np.float32)
-EYE_CORE = np.array([1.0, 0.85, 0.8], np.float32)
-BEAM = np.array([1.0, 0.07, 0.04], np.float32) * 2.6
+
+
+@dataclass(frozen=True)
+class Palette:
+    eye: tuple[float, float, float]  # glow around the eye
+    core: tuple[float, float, float]  # hot centre
+    beam: tuple[float, float, float]
+    spark_hot: tuple[float, float, float]
+    spark: tuple[float, float, float]
+    light: tuple[float, float, float]  # light cast on the room
+
+
+PALETTES = {
+    "red": Palette(
+        (1.0, 0.1, 0.05),
+        (1.0, 0.85, 0.8),
+        (1.0, 0.07, 0.04),
+        (1.0, 0.9, 0.6),
+        (1.0, 0.3, 0.08),
+        (1.0, 0.12, 0.06),
+    ),
+    "blue": Palette(
+        (0.1, 0.45, 1.0),
+        (0.8, 0.92, 1.0),
+        (0.1, 0.4, 1.0),
+        (0.75, 0.9, 1.0),
+        (0.2, 0.5, 1.0),
+        (0.15, 0.4, 1.0),
+    ),
+}
 
 
 class LaserEyes(Effect):
     duration = 4.6
     needs_face = True
 
-    def __init__(self, ctx: EffectContext, origin=None, **params) -> None:
+    def __init__(self, ctx: EffectContext, origin=None, color: str = "red", **params) -> None:
         super().__init__(ctx, origin, **params)
+        self.palette = PALETTES.get(color, PALETTES["red"])
         self.face = FaceFollower(self.W, self.H)
         self.sparks = Sparks(self.rng)
         self.phase = self.rng.uniform(0, math.tau)
@@ -66,7 +95,9 @@ class LaserEyes(Effect):
                 a = math.atan2(-dy, -dx) + self.rng.uniform(-1.2, 1.2, n)  # bounce back from the impact
                 s = self.rng.uniform(0.25, 0.8, n) * self.H
                 colors = np.where(
-                    self.rng.random((n, 1)) < 0.4, hdr((1.0, 0.9, 0.6), 3.5), hdr((1.0, 0.3, 0.08), 3.0)
+                    self.rng.random((n, 1)) < 0.4,
+                    hdr(self.palette.spark_hot, 3.5),
+                    hdr(self.palette.spark, 3.0),
                 )
                 self.sparks.emit(
                     (hx, hy),
@@ -88,7 +119,8 @@ class LaserEyes(Effect):
         flicker = 0.85 + 0.15 * math.sin(t * 41) * math.sin(t * 17.3)
         scene.darken = max(scene.darken, 0.38 * e)
         scene.desat = max(scene.desat, 0.2 * e)
-        scene.light += np.array([1.0, 0.12, 0.06], np.float32) * (0.25 * charge + 0.55 * fire) * flicker * e
+        pal = self.palette
+        scene.light += np.array(pal.light, np.float32) * (0.25 * charge + 0.55 * fire) * flicker * e
         if 0 < t - CHARGE_TIME < 0.1:
             scene.flash = max(scene.flash, 0.18)
 
@@ -98,15 +130,17 @@ class LaserEyes(Effect):
         for ex, ey in self.face.eye_points():
             glow = (0.04 + 0.02 * fire) * self.H
             front.glow.add(
-                streak_row((ex, ey), (ex, ey), glow, EYE_RED * 2.2 * charge * flicker, StreakMode.SPARK)
+                streak_row((ex, ey), (ex, ey), glow, hdr(pal.eye, 2.2 * charge * flicker), StreakMode.SPARK)
             )
             front.glow.add(
-                streak_row((ex, ey), (ex, ey), glow * 0.32, EYE_CORE * 4.0 * charge, StreakMode.SPARK)
+                streak_row((ex, ey), (ex, ey), glow * 0.32, hdr(pal.core, 4.0 * charge), StreakMode.SPARK)
             )
             if fire > 0.01:
                 end = (ex + math.cos(angle) * reach, ey + math.sin(angle) * reach)
                 front.glow.add(
-                    streak_row((ex, ey), end, 0.012 * self.H, BEAM, StreakMode.EYE, fire * flicker)
+                    streak_row(
+                        (ex, ey), end, 0.012 * self.H, hdr(pal.beam, 2.6), StreakMode.EYE, fire * flicker
+                    )
                 )
         front.glow.add(self.sparks.rows())
 

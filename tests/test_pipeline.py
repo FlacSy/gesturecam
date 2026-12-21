@@ -76,7 +76,7 @@ def test_hand_gesture_reaches_trigger(packs, monkeypatch):
     proc.renderer = type("R", (), {"width": 1280, "height": 720})()
     fired = []
     proc.fire = lambda g, where=None: fired.append(g) or True
-    monkeypatch.setattr(gestures, "classify", lambda hands, score=0.55: ("ok", (0.5, 0.5)))
+    monkeypatch.setattr(gestures, "classify", lambda hands, score=0.55, face=None: ("ok", (0.5, 0.5)))
     hand = Hand(np.zeros((21, 2), np.float32), "None", 0.9)
     for i in range(6):
         proc._consume(Analysis(seq=i + 1, hands=[hand]), i / 30)

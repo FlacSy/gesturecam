@@ -407,6 +407,7 @@ class Renderer:
             pContrast=float(q.contrast),
             pVignette=float(q.vignette),
             pGrain=float(q.grain),
+            pFry=float(q.fry),
             pInvert=float(q.invert),
             pTint=tuple(map(float, q.tint)),
             pTime=float(opts.time),

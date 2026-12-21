@@ -53,7 +53,11 @@ GESTURES: tuple[Gesture, ...] = (
     _g("open_palm_both", "✋✋", "Две ладони", "Two palms", "Дві долоні"),
     _g("fist", "✊", "Кулак", "Fist", "Кулак", "Pięść"),
     _g("fist_both", "✊✊", "Два кулака", "Two fists", "Два кулаки"),
+    _g("flex", "💪", "Бицепс", "Flex", "Біцепс", "Biceps"),
+    _g("flex_both", "💪💪", "Два бицепса", "Double flex", "Два біцепси", "Podwójny biceps"),
 )
+
+Face = tuple[float, float, float, float]  # x, y, w, h normalised (FaceFinder box)
 BY_ID = {g.id: g for g in GESTURES}
 
 # MediaPipe's canned gestures -> ours (one hand)
@@ -102,10 +106,31 @@ def _one_hand(hand: Hand, min_score: float) -> str | None:
     return _MEDIAPIPE.get(label)
 
 
-def classify(hands: list[Hand], min_score: float = 0.55) -> tuple[str | None, tuple[float, float] | None]:
+def _is_fist(hand: Hand, min_score: float) -> bool:
+    return (hand.label == "Closed_Fist" and hand.score >= min_score) or H.is_fist(hand.landmarks)
+
+
+def _flexing(hand: Hand, face: Face | None, min_score: float) -> bool:
+    """💪 a fist raised beside the head: level with the face, about a head width or more to the side."""
+    if face is None or not _is_fist(hand, min_score):
+        return False
+    fx, fy, fw, fh = face
+    hx, hy = hand.center
+    beside = 0.75 * fw < abs(hx - (fx + fw / 2)) < 3.5 * fw
+    level = fy - 0.9 * fh < hy < fy + 1.2 * fh
+    return beside and level
+
+
+def classify(
+    hands: list[Hand], min_score: float = 0.55, face: Face | None = None
+) -> tuple[str | None, tuple[float, float] | None]:
     """Gesture id seen in this frame and where (normalised), or (None, None)."""
     if not hands:
         return None, None
+    flexing = [h for h in hands[:2] if _flexing(h, face, min_score)]
+    if len(flexing) == 2:
+        a, b = flexing
+        return "flex_both", ((a.center[0] + b.center[0]) / 2, (a.center[1] + b.center[1]) / 2)
     if len(hands) >= 2:
         a, b = hands[0], hands[1]
         mid = ((a.center[0] + b.center[0]) / 2, (a.center[1] + b.center[1]) / 2)
@@ -115,6 +140,8 @@ def classify(hands: list[Hand], min_score: float = 0.55) -> tuple[str | None, tu
         ga, gb = _one_hand(a, min_score), _one_hand(b, min_score)
         if ga and ga == gb and ga in _BOTH:
             return f"{ga}_both", mid
+    if flexing:
+        return "flex", flexing[0].center
     for hand in hands[:2]:
         single = _one_hand(hand, min_score)
         if single:
@@ -161,12 +188,14 @@ class GestureClassifier:
         self.min_score = min_score
         self.wave = WaveDetector()
 
-    def __call__(self, hands: list[Hand], now: float) -> tuple[str | None, tuple[float, float] | None]:
+    def __call__(
+        self, hands: list[Hand], now: float, face: Face | None = None
+    ) -> tuple[str | None, tuple[float, float] | None]:
         waved, swing = self.wave.update(hands, now)
         if waved:
             palm = next((h for h in hands if h.label == "Open_Palm" or H.is_open(h.landmarks)), hands[0])
             return "wave", palm.center
-        gid, where = classify(hands, self.min_score)
+        gid, where = classify(hands, self.min_score, face)
         if gid == "open_palm" and (swing > 0.02 or len(self.wave.history) < 6):
             return None, None  # a moving (or just raised) palm is probably the start of a wave
         return gid, where

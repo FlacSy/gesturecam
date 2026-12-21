@@ -131,3 +131,21 @@ def test_trigger_hold_release_and_escalation():
     stream = ["thumbs_up"] * 6 + [None] * 4 + ["thumbs_up"] * 4 + ["thumbs_up_both"] * 10 + ["thumbs_up"] * 10
     fired = [g for i, s in enumerate(stream) if (g := trig.update(s, i / 30))]
     assert fired == ["thumbs_up", "thumbs_up", "thumbs_up_both"]  # back to one hand doesn't refire
+
+
+FACE = (0.42, 0.25, 0.16, 0.22)  # x, y, w, h: a face in the middle of the frame
+
+
+def fist(cx, cy) -> Hand:
+    return Hand(hand(cx, cy, (0, 0, 0, 0), thumb="in"), "Closed_Fist", 0.9)
+
+
+def test_fist_beside_the_head_is_a_flex():
+    assert classify([fist(0.22, 0.38)], face=FACE)[0] == "flex"
+    assert classify([fist(0.22, 0.38), fist(0.78, 0.38)], face=FACE)[0] == "flex_both"
+
+
+def test_fist_elsewhere_stays_a_fist():
+    assert classify([fist(0.22, 0.38)])[0] == "fist"  # no face: cannot tell
+    assert classify([fist(0.5, 0.75)], face=FACE)[0] == "fist"  # in front of the chest
+    assert classify([fist(0.25, 0.9)], face=FACE)[0] == "fist"  # down by the side

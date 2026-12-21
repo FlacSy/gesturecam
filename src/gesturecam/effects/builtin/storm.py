@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import itertools
 import math
 
 import numpy as np
 
-from ...render.scene import STREAK, Layer, Scene, StreakMode, emoji_row, streak_row
+from ...render.scene import STREAK, Layer, Scene, StreakMode, emoji_row
+from .. import lightning
 from ..anim import envelope, smooth
 from ..base import Effect, EffectContext, PopEmoji
 from ..particles import Sparks
@@ -45,31 +45,10 @@ class Storm(Effect):
         ]
 
     def _strike(self) -> None:
-        """Midpoint-displacement bolt with a couple of branches."""
         W, H, r = self.W, self.H, self.rng
         x0 = r.uniform(0.15, 0.85) * W
-        pts = [(x0, -10.0), (x0 + r.uniform(-0.15, 0.15) * W, r.uniform(0.6, 0.85) * H)]
-        spread = 0.12 * W
-        for _ in range(6):
-            refined = [pts[0]]
-            for a, b in itertools.pairwise(pts):
-                mid = (
-                    (a[0] + b[0]) / 2 + r.uniform(-spread, spread),
-                    (a[1] + b[1]) / 2 + r.uniform(-spread, spread) * 0.3,
-                )
-                refined += [mid, b]
-            pts = refined
-            spread *= 0.55
-        segments = [(a, b, 1.0) for a, b in itertools.pairwise(pts)]
-        for _ in range(2):
-            i = int(r.integers(len(pts) // 4, len(pts) * 3 // 4))
-            p = pts[i]
-            lean = 0.02 * W if i % 2 else -0.02 * W
-            for _ in range(8):
-                q = (p[0] + r.uniform(-0.05, 0.05) * W + lean, p[1] + r.uniform(0.01, 0.05) * H)
-                segments.append((p, q, 0.5))
-                p = q
-        self.bolts.append([segments, 0.0])
+        end = (x0 + r.uniform(-0.15, 0.15) * W, r.uniform(0.6, 0.85) * H)
+        self.bolts.append([lightning.bolt(r, (x0, -10.0), end, 0.12 * W), 0.0])
         self.flash = 0.45
 
     def update(self, dt: float) -> None:
@@ -144,12 +123,5 @@ class Storm(Effect):
             )
         for segments, age in self.bolts:
             k = (1 - age / BOLT_LIFE) * (0.4 + 0.6 * (self.rng.random() > 0.3))
-            scene[Layer.BACK].glow.add(
-                [
-                    streak_row(
-                        a, b, 2.2 * self.u * w, np.array([0.75, 0.85, 1.0]) * 6 * k * w, StreakMode.SPARK
-                    )
-                    for a, b, w in segments
-                ]
-            )
+            scene[Layer.BACK].glow.add(lightning.rows(segments, 2.2 * self.u, (0.75, 0.85, 1.0), 6 * k))
         self.pop.draw(scene, self.t, self.H)

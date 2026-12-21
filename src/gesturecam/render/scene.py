@@ -112,6 +112,7 @@ class PostFX:
     grain: float = 0.0
     invert: float = 0.0
     tint: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    fry: float = 0.0  # "deep-fried" meme look: pixelation, JPEG blocks, posterised oversaturated colour
 
 
 @dataclass

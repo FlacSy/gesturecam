@@ -205,7 +205,7 @@ class FrameProcessor:
             self.engine.face = (self._to_output(lx, ly), self._to_output(rx, ry))
         else:
             self.engine.face = None
-        gesture, where = self.classifier(analysis.hands, now)
+        gesture, where = self.classifier(analysis.hands, now, analysis.face)
         fired = self.trigger.update(gesture, now, instant=gesture == "wave")
         if fired:
             self.fire(fired, self._to_output(*where) if where else None)
@@ -331,7 +331,8 @@ class Pipeline:
 
     def _wants_face(self, proc: FrameProcessor | None) -> bool:
         profile = self.settings.profile
-        return profile.center_stage or (proc is not None and proc.engine.needs_face)
+        # reactions need it too: 💪 is a fist next to the head
+        return profile.center_stage or profile.reactions or (proc is not None and proc.engine.needs_face)
 
     def _wait_for_frame(self, seen: int) -> tuple[int, np.ndarray] | None:
         """The newest frame if it is newer than ``seen`` (waits up to half a second)."""
