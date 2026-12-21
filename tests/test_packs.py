@@ -81,3 +81,25 @@ def test_binding_roundtrip():
     b = Binding(effect="core.emoji", params={"emoji": "🦄"}, sound="sounds.boom")
     assert Binding.from_json(b.to_json()) == b
     assert Binding.from_json({}).empty
+
+
+def test_finds_loopback_device_with_quoted_label(tmp_path, monkeypatch):
+    import os
+
+    from gesturecam.output import virtual_camera
+
+    for dev, name in (
+        ("video0", "Webcam: Webcam"),
+        ("video42", 'GestureCam"'),
+        ("video43", '"OBS Virtual Camera'),
+    ):
+        (tmp_path / dev).mkdir()
+        (tmp_path / dev / "name").write_text(name + "\n")
+    real_isdir, real_listdir, real_open = os.path.isdir, os.listdir, open
+    base = "/sys/class/video4linux"
+    monkeypatch.setattr(os.path, "isdir", lambda p: True if p == base else real_isdir(p))
+    monkeypatch.setattr(os, "listdir", lambda p: real_listdir(tmp_path) if p == base else real_listdir(p))
+    monkeypatch.setattr(
+        "builtins.open", lambda p, *a, **k: real_open(str(p).replace(base, str(tmp_path)), *a, **k)
+    )
+    assert virtual_camera.find_loopback_device() == "/dev/video42"

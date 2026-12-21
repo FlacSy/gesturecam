@@ -21,7 +21,8 @@ def find_loopback_device() -> str | None:
     for dev in sorted(os.listdir(base)):
         try:
             with open(os.path.join(base, dev, "name")) as f:
-                if f.read().strip() == LINUX_LABEL:
+                # quotes survive in the name when several labels are passed as card_label="A","B"
+                if f.read().strip().strip("'\"") == LINUX_LABEL:
                     return f"/dev/{dev}"
         except OSError:
             continue
