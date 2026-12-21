@@ -153,3 +153,74 @@ def test_auto_brightness_lifts_dark_frames_only():
     for _ in range(120):
         g = a.update(bright, 1 / 30)
     assert g == pytest.approx(1.0, abs=0.02)
+
+
+@pytest.mark.gl
+def test_virtual_camera_is_retried_until_it_appears(packs, tmp_path, monkeypatch, renderer):
+    import time
+
+    from gesturecam.output import virtual_camera
+    from gesturecam.pipeline import Pipeline
+    from gesturecam.vision import camera, detectors
+
+    class FakeCamera:
+        def __init__(self, source, width, height, fps):
+            self.source, self.size, self.format, self.error = source, (640, 360), "FAKE", None
+            self.alive, self._seq, self.measured_fps = True, 0, 30.0
+
+        def next(self, after, timeout=1.0):
+            time.sleep(1 / 60)
+            self._seq += 1
+            return camera.Frame(np.zeros((360, 640, 3), np.uint8), self._seq, time.monotonic())
+
+        def close(self):
+            self.alive = False
+
+    class Stub:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def detect(self, *_a):
+            return []
+
+        def find(self, *_a):
+            return None
+
+        def segment(self, rgb, _t):
+            return np.ones(rgb.shape[:2], np.float32)
+
+        def close(self):
+            pass
+
+    attempts = []
+
+    class FlakyVirtualCamera:
+        def __init__(self, *_a):
+            attempts.append(time.monotonic())
+            if len(attempts) == 1:
+                raise RuntimeError("v4l2loopback is not loaded")
+            self.device = "/dev/video42"
+            self.frames = 0
+
+        def send(self, _frame):
+            self.frames += 1
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(camera, "Camera", FakeCamera)
+    monkeypatch.setattr(virtual_camera, "VirtualCamera", FlakyVirtualCamera)
+    for name in ("HandTracker", "FaceFinder", "PersonSegmenter"):
+        monkeypatch.setattr(detectors, name, Stub)
+    monkeypatch.setattr(time, "monotonic", lambda real=time.monotonic: real() + 3.5 * (len(attempts) >= 1))
+
+    settings = config.Settings(output_size=(640, 360), quality="low")
+    pipeline = Pipeline(settings, packs, tmp_path)
+    pipeline.start()
+    deadline = time.perf_counter() + 5
+    while len(attempts) < 2 and time.perf_counter() < deadline:
+        time.sleep(0.05)
+    time.sleep(0.1)
+    pipeline.stop()
+    assert len(attempts) == 2
+    assert pipeline.stats.virtual_camera == "/dev/video42" and pipeline.error is None

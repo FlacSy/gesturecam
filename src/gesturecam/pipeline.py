@@ -392,14 +392,27 @@ class Pipeline:
             proc.on_gesture = self.on_gesture
             self._processor = proc
             segmenter = detectors.PersonSegmenter(models.path(self.models_dir, "selfie_segmenter.tflite"))
-            if s.virtual_camera:
+            vcam_retry = 0.0  # monotonic time of the next attempt to open the virtual camera
+
+            def open_virtual_camera(now: float) -> VirtualCamera | None:
+                """The device can appear later (module loaded after start), so retry every few seconds."""
+                nonlocal vcam_retry
+                if not s.virtual_camera or now < vcam_retry:
+                    return None
                 try:
-                    vcam = VirtualCamera(*s.output_size, s.fps)
-                    self.stats.virtual_camera = vcam.device
+                    opened = VirtualCamera(*s.output_size, s.fps)
                 except Exception as e:
-                    log.warning("virtual camera unavailable: %s", e)
+                    vcam_retry = now + 3.0
+                    if self.error != str(e):
+                        log.warning("virtual camera unavailable: %s", e)
                     self.stats.virtual_camera = ""
                     self.error = str(e)
+                    return None
+                self.stats.virtual_camera = opened.device
+                self.error = None
+                return opened
+
+            vcam = open_virtual_camera(time.monotonic())
             auto = AutoQuality(s.fps, start_quality) if s.quality == "auto" else None
             self.stats.quality = start_quality
             seq, last = 0, time.monotonic()
@@ -424,6 +437,8 @@ class Pipeline:
 
                 mask = segmenter.segment(rgb, now) if proc.wants_segmentation() else None
                 out = proc.process(frame.image, mask, self._analysis, dt, now)
+                if vcam is None:
+                    vcam = open_virtual_camera(now)
                 if vcam is not None:
                     vcam.send(out)
                 if self.on_frame:
