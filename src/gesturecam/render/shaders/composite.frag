@@ -14,6 +14,7 @@ uniform float darken, desat, haze, time;
 uniform vec3 tint;
 uniform vec3 light;          // coloured light emitted by effects
 uniform vec2 aspect;
+uniform vec2 camLevels;      // x: gain, y: gamma (low-light boost applied to the camera image)
 in vec2 uv;
 out vec4 f;
 
@@ -40,7 +41,7 @@ vec3 blurredBackground() {
 
 void main() {
     vec2 cu = crop.xy + uv * crop.zw;
-    vec3 c = texture(cam, cu).bgr;
+    vec3 c = pow(clamp(texture(cam, cu).bgr * camLevels.x, 0.0, 1.0), vec3(1.0 / camLevels.y));
     float m = maskAt(cu);
 
     // thin rim where the silhouette ends, lit by the effects

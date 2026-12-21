@@ -139,3 +139,17 @@ def test_pipeline_threads_end_to_end(packs, tmp_path, monkeypatch, renderer):
     assert pipeline.error is None, pipeline.error
     assert len(frames) >= 20 and frames[0] == (360, 640, 3)
     assert pipeline.stats.camera.startswith("0 1280x720")
+
+
+def test_auto_brightness_lifts_dark_frames_only():
+    from gesturecam.pipeline import AutoBrightness
+
+    dark, bright = np.full((720, 1280, 3), 25, np.uint8), np.full((720, 1280, 3), 170, np.uint8)
+    a = AutoBrightness()
+    for _ in range(120):
+        g = a.update(dark, 1 / 30)
+    assert 2.0 < g <= AutoBrightness.MAX_GAMMA
+    assert (25 / 255) ** (1 / g) > 0.3  # visibly brighter
+    for _ in range(120):
+        g = a.update(bright, 1 / 30)
+    assert g == pytest.approx(1.0, abs=0.02)

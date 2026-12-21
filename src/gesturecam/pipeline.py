@@ -69,6 +69,31 @@ def resolve_bindings(profile: Profile, packs: PackManager) -> dict[str, Binding]
     return profile.bindings if profile.bindings is not None else packs.default_bindings()
 
 
+class AutoBrightness:
+    """Picks a gamma that brings the average brightness of a dark frame towards a comfortable level.
+
+    Works on a sparse sample of pixels, so it costs a fraction of a millisecond. Bright frames get gamma 1
+    (left untouched); the change is smoothed over about a second so it never pumps.
+    """
+
+    TARGET = 0.42
+    MAX_GAMMA = 2.6
+
+    def __init__(self) -> None:
+        self.gamma = 1.0
+
+    def update(self, frame: np.ndarray, dt: float) -> float:
+        luma = float(frame[::24, ::24, 1].mean()) / 255.0  # green ≈ luma
+        if luma <= 0.002:
+            wanted = self.MAX_GAMMA
+        elif luma >= self.TARGET:
+            wanted = 1.0
+        else:  # luma ** (1 / gamma) == TARGET
+            wanted = float(np.clip(np.log(luma) / np.log(self.TARGET), 1.0, self.MAX_GAMMA))
+        self.gamma += (wanted - self.gamma) * min(1.0, dt * 1.5)
+        return self.gamma
+
+
 class AutoQuality:
     """Steps quality down quickly when frames are slow and back up slowly when there is headroom."""
 
@@ -116,6 +141,7 @@ class FrameProcessor:
         self.engine = EffectEngine(packs.effects, w, h, renderer.atlas.layer)
         self.framer = AutoFramer(16 / 9, w / h, FramingSettings(max_zoom=settings.max_zoom))
         self.mask_filter = MaskFilter()
+        self.brightness = AutoBrightness()
         self.classifier = GestureClassifier()
         self.trigger = GestureTrigger(hold_frames=settings.hold_frames)
         self.on_gesture: Callable[[str], None] | None = None
@@ -212,6 +238,7 @@ class FrameProcessor:
             self.framer.set_aspects(aspect, self.renderer.width / self.renderer.height)
         crop = self.framer.update(analysis.face, dt)
 
+        gamma = self.brightness.update(frame, dt) if self.settings.auto_brightness else 1.0
         background = {"camera": Background.CAMERA, "blur": Background.BLUR, "image": Background.IMAGE}
         opts = RenderOptions(
             crop=crop,
@@ -219,6 +246,8 @@ class FrameProcessor:
             behind=self.profile.effects_behind and mask is not None,
             bloom=self.settings.bloom,
             time=now,
+            gain=self.settings.brightness,
+            gamma=gamma,
         )
         scene = self.engine.step(dt)
         return self.renderer.render(frame, mask, scene, opts)
@@ -348,13 +377,14 @@ class Pipeline:
 
     def _render_loop(self) -> None:
         from .output.virtual_camera import VirtualCamera
-        from .vision import detectors, models
+        from .vision import controls, detectors, models
         from .vision.camera import Camera
 
         s = self.settings
         camera = vcam = segmenter = None
         try:
             camera = Camera(s.camera or "0", *s.capture_size, s.fps)
+            controls.apply(camera.source, s.camera_controls)
             self.stats.camera = f"{camera.source} {camera.size[0]}x{camera.size[1]} {camera.format}"
             start_quality = "high" if s.quality == "auto" else s.quality
             renderer = Renderer(*s.output_size, quality=start_quality)

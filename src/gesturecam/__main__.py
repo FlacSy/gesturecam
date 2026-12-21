@@ -46,7 +46,7 @@ def _params(pairs: list[str]) -> dict[str, Any]:
     return out
 
 
-def _run_headless() -> None:
+def _run_headless() -> int:
     from .api.server import ApiServer
     from .core import Core
     from .vision import models
@@ -62,14 +62,42 @@ def _run_headless() -> None:
     done = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: done.set())
     signal.signal(signal.SIGTERM, lambda *_: done.set())
-    print("GestureCam is running headless, Ctrl+C to stop.")
-    while not done.wait(5):
+    print("GestureCam is running headless, Ctrl+C to stop.", flush=True)
+    failed = False
+    while not done.wait(2):
         if not core.pipeline.running:
             print(f"stopped: {core.pipeline.error}", file=sys.stderr)
+            failed = True  # non-zero exit lets the systemd service restart us (camera unplugged, …)
             break
     core.stop()
     if api:
         api.stop()
+    return 1 if failed else 0
+
+
+def _camera(pairs: list[str]) -> None:
+    """Show or change saved V4L2 controls; changes apply right away and on every start."""
+    from .vision import controls
+
+    settings = config.load()
+    if not pairs:
+        saved = ", ".join(f"{k}={v}" for k, v in settings.camera_controls.items()) or "none"
+        print(f"saved controls: {saved}")
+        print("example: gesturecam camera auto_exposure=1 exposure_time_absolute=300 gamma=220")
+        print("         gesturecam camera reset")
+        return
+    if pairs == ["reset"]:
+        settings.camera_controls = {}
+    else:
+        for pair in pairs:
+            key, sep, value = pair.partition("=")
+            if not sep or not value.lstrip("-").isdigit():
+                sys.exit(f"expected control=number, got {pair!r}")
+            settings.camera_controls.pop(key, None)  # re-insert so the new value keeps the given order
+            settings.camera_controls[key] = int(value)
+    config.save(settings)
+    if pairs != ["reset"] and (refused := controls.apply(settings.camera or "0", settings.camera_controls)):
+        print(f"saved, but the camera refused: {', '.join(refused)}", file=sys.stderr)
 
 
 def _devices() -> None:
@@ -86,6 +114,10 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("run", help="run without a window (API and virtual camera only)")
     sub.add_parser("devices", help="list cameras")
+    p = sub.add_parser(
+        "camera", help="saved camera controls, e.g. `camera auto_exposure=1 gamma=220`, `camera reset`"
+    )
+    p.add_argument("controls", nargs="*")
     sub.add_parser("models", help="download the vision models")
     sub.add_parser("status", help="state of the running instance")
     p = sub.add_parser("trigger", help="play an effect, e.g. core.emoji --param emoji=🔥")
@@ -118,7 +150,9 @@ def main(argv: list[str] | None = None) -> None:
                 sys.exit(f"the window is not available ({e}); use `gesturecam run`")
             sys.exit(run())
         case "run":
-            _run_headless()
+            sys.exit(_run_headless())
+        case "camera":
+            _camera(args.controls)
         case "devices":
             _devices()
         case "models":

@@ -53,6 +53,8 @@ class RenderOptions:
     behind: bool = True  # back-layer effects are hidden by the person
     bloom: float = 1.0
     time: float = 0.0
+    gain: float = 1.0  # camera brightness multiplier
+    gamma: float = 1.0  # > 1 lifts shadows (low-light boost)
 
 
 class _Program:
@@ -239,7 +241,7 @@ class Renderer:
         ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
 
         if opts.background == Background.BLUR:
-            self._blur_background(cam, msk, opts.crop)
+            self._blur_background(cam, msk, opts.crop, (float(opts.gain), float(opts.gamma)))
         self.atlas.prepare()
         for layer in Layer:
             self._draw_layer(scene, layer, opts.time)
@@ -255,11 +257,13 @@ class Renderer:
 
     # ------------------------------------------------------------------ passes
 
-    def _blur_background(self, cam: moderngl.Texture, msk: moderngl.Texture, crop) -> None:
+    def _blur_background(
+        self, cam: moderngl.Texture, msk: moderngl.Texture, crop, levels: tuple[float, float]
+    ) -> None:
         self.ctx.disable(moderngl.BLEND)
         a, b = self.blur
         a.use()
-        self.p_downsample.textures(src=cam, mask=msk).set(crop=tuple(crop)).draw()
+        self.p_downsample.textures(src=cam, mask=msk).set(crop=tuple(crop), camLevels=levels).draw()
         bw, bh = a.size
         for i in range(self.quality.blur_passes):
             step = 1.5 + i
@@ -323,6 +327,7 @@ class Renderer:
             frontEmit=L[Layer.FRONT, "emit"].tex,
         ).set(
             crop=tuple(opts.crop),
+            camLevels=(float(opts.gain), float(opts.gamma)),
             maskTexel=(1.0 / mw, 1.0 / mh),
             bgMode=int(opts.background),
             behind=opts.behind,

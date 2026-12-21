@@ -280,3 +280,29 @@ def default_backend():
     if PortAudioBackend.available():
         return PortAudioBackend()
     raise RuntimeError("no audio backend (Linux: install pulseaudio-utils; Windows: sounddevice)")
+
+
+def list_inputs() -> list[tuple[str, str]]:
+    """Microphones as (id for AudioSettings.mic_device, human name); our own virtual devices are left out."""
+    if PulseBackend.available():
+        out = VirtualMic._pactl("list", "sources").stdout
+        result, name = [], None
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith("Name:"):
+                name = line.split(":", 1)[1].strip()
+            elif line.startswith("Description:") and name:
+                description = line.split(":", 1)[1].strip()
+                if not name.endswith(".monitor") and "gesturecam" not in name:
+                    result.append((name, description))
+                name = None
+        return result
+    if PortAudioBackend.available():
+        import sounddevice as sd
+
+        return [
+            (d["name"], d["name"])
+            for d in sd.query_devices()
+            if d["max_input_channels"] > 0 and not any(n.lower() in d["name"].lower() for n in CABLE_NAMES)
+        ]
+    return []

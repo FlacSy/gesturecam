@@ -72,6 +72,24 @@ class Core:
         self.audio.stop()
         self.emit("stopped")
 
+    def restart(self) -> None:
+        """Apply settings that need the camera or the virtual devices reopened."""
+        was_running = self.pipeline.running
+        self.pipeline.stop()
+        if was_running:
+            self.pipeline.start()
+        self.emit("restarted")
+
+    def configure_audio(self, **changes: Any) -> None:
+        self.audio.configure(**changes)
+        wanted = self.audio.settings.to_call or self.audio.settings.monitor
+        if wanted and not self.audio.running and self.pipeline.running:
+            self.audio.start()
+        elif not wanted and self.audio.running:
+            self.audio.stop()
+        self.save()
+        self.emit("audio")
+
     def save(self) -> None:
         self.settings.audio = self.audio.settings
         config.save(self.settings, self.settings_path)

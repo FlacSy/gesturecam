@@ -83,6 +83,7 @@ class Settings:
     version: int = VERSION
     language: str = "ru"
     camera: str = ""  # source: /dev/videoN, DirectShow index or URL ("" = first found)
+    camera_controls: dict[str, int] = field(default_factory=dict)  # V4L2 controls re-applied on open (Linux)
     capture_size: tuple[int, int] = (1920, 1080)
     output_size: tuple[int, int] = (1280, 720)
     fps: int = 30
@@ -92,6 +93,9 @@ class Settings:
     hold_frames: int = 5  # gesture sensitivity
     max_zoom: float = 2.0
     bloom: float = 1.0
+    auto_brightness: bool = True  # lift dark frames in software
+    brightness: float = 1.0  # manual gain on top
+    autostart: bool = False
     active_profile: str = "friends"
     profiles: dict[str, Profile] = field(default_factory=default_profiles)
     audio: AudioSettings = field(default_factory=AudioSettings)
